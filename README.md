@@ -49,8 +49,11 @@ The service is configured via environment variables. Create a `.env` file or exp
 | `S3_REGION` | S3 region | `ru-central1` |
 | `S3_ACCESS_KEY` | S3 Access Key | **Required** |
 | `S3_SECRET_KEY` | S3 Secret Key | **Required** |
-| `PROXYLINE_API_KEY` | Your ProxyLine API Key | **Required** |
+| `PROXYLINE_API_KEY` | Your ProxyLine API Key (proxy rotation is disabled if unset) | Optional |
+| `PROXYLINE_API_HOSTNAME` | ProxyLine API hostname | `panel.proxyline.net` |
 | `PROXYLINE_TAG` | Tag to filter proxies in ProxyLine | `myreels` |
+| `SENTRY_DSN` | Sentry DSN for error tracking (Sentry is disabled if unset) | Optional |
+| `SENTRY_AUTH_TOKEN` | Sentry auth token for source context upload at build time | Optional |
 
 ### Running the App
 

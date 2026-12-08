@@ -79,15 +79,18 @@ tasks.withType<JavaCompile> {
     options.release.set(17)
 }
 
+val sentryAuthToken = System.getenv("SENTRY_AUTH_TOKEN")?.takeIf { it.isNotBlank() }
+
 sentry {
     // Generates a JVM (Java, Kotlin, etc.) source bundle and uploads your source code to Sentry.
     // This enables source context, allowing you to see your source
     // code as part of your stack traces in Sentry.
-    includeSourceContext = true
+    includeSourceContext = sentryAuthToken != null
+    autoUploadSourceContext = sentryAuthToken != null
 
     org = "sentry"
     projectName = "reels-api"
-    authToken = System.getenv("SENTRY_AUTH_TOKEN")
+    authToken = sentryAuthToken
 }
 
 

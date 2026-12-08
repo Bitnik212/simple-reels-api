@@ -18,15 +18,18 @@ class SentryFeature(config: SentryConfig) {
             val configuration = SentryConfig().apply(configure)
             val sentryPlugin = SentryFeature(configuration)
 
-            Sentry.init { options ->
-                options.dsn = configuration.dsn
-                // Set tracesSampleRate to 1.0 to capture 100% of transactions for performance monitoring.
-                // We recommend adjusting this value in production.
-                options.tracesSampleRate = 1.0
-                // When first trying Sentry it's good to see what the SDK is doing:
-                options.isDebug = configuration.isDevelopment
-                options.addInAppInclude("moe.bitt")
-                options.environment = if (configuration.isDevelopment) "development" else "production"
+            val dsn = configuration.dsn?.takeIf { it.isNotBlank() }
+            if (dsn != null) {
+                Sentry.init { options ->
+                    options.dsn = dsn
+                    // Set tracesSampleRate to 1.0 to capture 100% of transactions for performance monitoring.
+                    // We recommend adjusting this value in production.
+                    options.tracesSampleRate = 1.0
+                    // When first trying Sentry it's good to see what the SDK is doing:
+                    options.isDebug = configuration.isDevelopment
+                    options.addInAppInclude("moe.bitt")
+                    options.environment = if (configuration.isDevelopment) "development" else "production"
+                }
             }
 
             return sentryPlugin

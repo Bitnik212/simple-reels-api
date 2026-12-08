@@ -13,15 +13,15 @@ database:
 s3:
   bucket: ${S3_BUCKET}
   endpointUrl: ${S3_ENDPOINT_URL}
-  region: ${S3_REGION:-ru-central1}
+  region: ${S3_REGION:ru-central1}
   accessKey: ${S3_ACCESS_KEY}
   secretKey: ${S3_SECRET_KEY}
 
 proxyline:
-  api-key: ${PROXYLINE_API_KEY}
+  api-key: ${?PROXYLINE_API_KEY}
   hostname: ${PROXYLINE_API_HOSTNAME:panel.proxyline.net}
-  tag: ${PROXYLINE_TAG:-myreels}
+  tag: ${PROXYLINE_TAG:myreels}
 
 sentry:
-  dsn: ${SENTRY_DSN}
-  auth_token: ${SENTRY_AUTH_TOKEN}
+  dsn: ${?SENTRY_DSN}
+  auth_token: ${?SENTRY_AUTH_TOKEN}

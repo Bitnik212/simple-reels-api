@@ -22,26 +22,34 @@ fun Application.configureRouting() {
 
     val config by inject<ApplicationConfig>()
 
-    val rotatingProxies = config.propertyOrNull("proxyline.api-key")?.getString()?.takeIf { it.isNotBlank() }?.let { apiKey ->
+    val proxyLineApiKey = config.propertyOrNull("proxyline.api-key")?.getString()?.takeIf { it.isNotBlank() }
+    val rotatingProxies = if (proxyLineApiKey != null) {
         val rotatingProxies = mutableMapOf<Proxy, String>()
+        val hostname = config.propertyOrNull("proxyline.hostname")?.getString()?.takeIf { it.isNotBlank() }
+            ?: "panel.proxyline.net"
+        val tag = config.propertyOrNull("proxyline.tag")?.getString()?.takeIf { it.isNotBlank() }
+            ?: "myreels"
         val proxyLineService = ProxyLineService(
             ProxyLineClient(
-                apiKey = apiKey,
-                hostname = config.property("proxyline.hostname").getString()
+                apiKey = proxyLineApiKey,
+                hostname = hostname
             )
         )
         runBlocking {
             try {
-                proxyLineService.httpProxiesUrlByTag(config.property("proxyline.tag").getString()).forEach {
+                proxyLineService.httpProxiesUrlByTag(tag).forEach {
                     rotatingProxies[it.toHttpProxy()] = it.authority
                 }
                 rotatingProxies.toMap()
             } catch (e: Exception) {
-                println("ProxyLine API error: ${e.message}")
-                null
+                log.warn("ProxyLine API error: ${e.message}", e)
+                emptyMap()
             }
         }
-    } ?: emptyMap()
+    } else {
+        log.info("ProxyLine API key is not configured; proxy usage is disabled.")
+        emptyMap()
+    }
 
     val service = ReelService(
         rotatingProxies = rotatingProxies
@@ -57,7 +65,9 @@ fun Application.configureRouting() {
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                Sentry.captureException(e)
+                if (Sentry.isEnabled()) {
+                    Sentry.captureException(e)
+                }
                 null
             }
         } else {
@@ -83,7 +93,9 @@ fun Application.configureRouting() {
                                 saveReelIfNotExist(id)
                             } catch (e: Exception) {
                                 e.printStackTrace()
-                                Sentry.captureException(e)
+                                if (Sentry.isEnabled()) {
+                                    Sentry.captureException(e)
+                                }
                                 null
                             }
                         }
