@@ -12,7 +12,7 @@ paths:
         - name: "reel_ids"
           in: "query"
           required: true
-          description: "Comma-separated list of reel IDs."
+          description: "Comma-separated list of reel shortcodes or cached Instagram media IDs."
           schema:
             type: "string"
       responses:
@@ -44,7 +44,7 @@ paths:
         - name: "shortcodes"
           in: "query"
           required: false
-          description: "Comma-separated list of shortcodes to filter."
+          description: "Comma-separated list of shortcodes or media IDs to filter."
           schema:
             type: "string"
       responses:
@@ -70,6 +70,7 @@ paths:
         - name: "reel_id"
           in: "path"
           required: true
+          description: "Instagram reel shortcode (or cached Instagram media ID)."
           schema:
             type: "string"
       responses:
@@ -92,6 +93,7 @@ paths:
         - name: "reel_id"
           in: "path"
           required: true
+          description: "Instagram reel shortcode (or cached Instagram media ID)."
           schema:
             type: "string"
         - name: "redirect"

@@ -10,7 +10,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import moe.bitt.reels.api.db.entity.ReelEntity
 import moe.bitt.reels.api.repository.ReelRepository
+import moe.bitt.reels.api.resolveMediaId
 import moe.bitt.reels.api.service.ReelService
 import net.proxyline.client.ProxyLineClient
 import net.proxyline.service.ProxyLineService
@@ -57,21 +59,45 @@ fun Application.configureRouting() {
 
     val reelRepository = ReelRepository()
 
-    suspend fun saveReelIfNotExist(reelId: String): ShortcodeMedia? {
-        return if (reelRepository.findByReelId(reelId) == null) {
-            try {
-                service.info(reelId = reelId)?.also { shortCodeMedia ->
-                    reelRepository.insert(reelId = reelId, metadata = shortCodeMedia)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                if (Sentry.isEnabled()) {
-                    Sentry.captureException(e)
-                }
-                null
+    data class ResolvedReel(
+        val mediaId: String,
+        val shortcode: String,
+        val videoUrl: String?,
+        val metadata: ShortcodeMedia
+    )
+
+    suspend fun saveReelIfNotExist(reelId: String): ResolvedReel? {
+        reelRepository.findByMediaIdOrReelId(reelId)?.let { entity ->
+            return ResolvedReel(
+                mediaId = entity.mediaId,
+                shortcode = entity.reelId,
+                videoUrl = entity.videoUrl,
+                metadata = entity.metaData
+            )
+        }
+
+        return try {
+            val shortCodeMedia = service.info(reelId = reelId) ?: return null
+            val mediaId = shortCodeMedia.resolveMediaId(fallback = reelId)
+            val storedShortcode = shortCodeMedia.shortcode.takeIf { it.isNotBlank() } ?: reelId
+            reelRepository.insert(
+                mediaId = mediaId,
+                reelId = storedShortcode,
+                metadata = shortCodeMedia
+            )
+            val saved = reelRepository.findByMediaId(mediaId)
+            ResolvedReel(
+                mediaId = saved?.mediaId ?: mediaId,
+                shortcode = saved?.reelId ?: storedShortcode,
+                videoUrl = saved?.videoUrl,
+                metadata = saved?.metaData ?: shortCodeMedia
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            if (Sentry.isEnabled()) {
+                Sentry.captureException(e)
             }
-        } else {
-            reelRepository.findByReelId(reelId)?.metaData
+            null
         }
     }
 
@@ -81,16 +107,18 @@ fun Application.configureRouting() {
                 ?: return@get call.respondError("Missing or empty reel_ids query parameter")
 
             val cachedReels = reelRepository.findByReelIds(reelIds)
-            val cachedMap = cachedReels.associateBy { it.reelId }
+            val cachedByMediaId = cachedReels.associateBy { it.mediaId }
+            val cachedByShortcode = cachedReels.associateBy { it.reelId }
+            fun findCached(id: String): ReelEntity? = cachedByMediaId[id] ?: cachedByShortcode[id]
 
-            val missingIds = reelIds.filter { it !in cachedMap }
+            val missingIds = reelIds.filter { findCached(it) == null }.distinct()
 
-            val fetchedMetadata = if (missingIds.isNotEmpty()) {
+            val fetchedMap = if (missingIds.isNotEmpty()) {
                 coroutineScope {
                     missingIds.map { id ->
                         async {
                             try {
-                                saveReelIfNotExist(id)
+                                saveReelIfNotExist(id)?.metadata?.let { id to it }
                             } catch (e: Exception) {
                                 e.printStackTrace()
                                 if (Sentry.isEnabled()) {
@@ -100,13 +128,13 @@ fun Application.configureRouting() {
                             }
                         }
                     }.awaitAll()
-                }.filterNotNull()
+                }.filterNotNull().toMap()
             } else {
-                emptyList()
+                emptyMap()
             }
 
             val result = reelIds.mapNotNull { id ->
-                cachedMap[id]?.metaData ?: fetchedMetadata.find { it.shortcode == id }
+                findCached(id)?.metaData ?: fetchedMap[id]
             }
 
             call.respondJson(result)
@@ -126,7 +154,7 @@ fun Application.configureRouting() {
 
         get("/reels/{reel_id}") {
             val reelId = call.parameters["reel_id"] ?: return@get call.respondError("Invalid reel_id")
-            val metadata: ShortcodeMedia = saveReelIfNotExist(reelId) ?: let {
+            val metadata: ShortcodeMedia = saveReelIfNotExist(reelId)?.metadata ?: let {
                 return@get call.respondError("Reel not found")
             }
             call.respondJson(
@@ -137,16 +165,14 @@ fun Application.configureRouting() {
         post("/reels/{reel_id}") {
             val isRedirect = call.parameters["redirect"]?.toBoolean() ?: true
             val reelId = call.parameters["reel_id"] ?: return@post call.respondError("Invalid reel_id")
-            saveReelIfNotExist(reelId) ?: let {
+            val resolved = saveReelIfNotExist(reelId) ?: let {
                 return@post call.respondError("Reel not found")
             }
-            val cachedReel = reelRepository.findByReelId(reelId)
-            val url = if (cachedReel?.videoUrl != null) {
-                cachedReel.videoUrl
-            } else {
-                service.download(reelId = reelId)?.also { url ->
-                    reelRepository.setVideoUrl(reelId = reelId, videoUrl = url)
-                }
+            val url = resolved.videoUrl ?: service.download(
+                reelId = resolved.shortcode,
+                mediaId = resolved.mediaId
+            )?.also { url ->
+                reelRepository.setVideoUrlByMediaId(mediaId = resolved.mediaId, videoUrl = url)
             } ?: let { return@post call.respondError("Reel not found") }
 
             if (isRedirect) {
