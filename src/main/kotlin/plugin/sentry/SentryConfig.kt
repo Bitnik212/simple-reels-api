@@ -4,7 +4,7 @@ class SentryConfig {
     var dsn: String? = null
     var isDevelopment: Boolean = false
 
-    fun setDSN(dsn: String) {
+    fun setDSN(dsn: String?) {
         this.dsn = dsn
     }
 

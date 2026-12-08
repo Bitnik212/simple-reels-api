@@ -19,6 +19,8 @@ import kotlinx.serialization.json.Json
 import moe.bitt.getKtorLogLevel
 import org.koin.java.KoinJavaComponent.inject
 import moe.bitt.reels.api.S3Client
+import moe.bitt.reels.api.reelVideoS3Key
+import moe.bitt.reels.api.resolveMediaId
 import okhttp3.Authenticator
 import okhttp3.Credentials
 import okhttp3.Request
@@ -121,9 +123,11 @@ class ReelService(
         return instagramAPI.info(reelId)
     }
 
-    suspend fun download(reelId: String): String? {
+    suspend fun download(reelId: String, mediaId: String? = null): String? {
         val client = nextClient()
-        return info(reelId)?.videoVersions?.firstOrNull()?.url?.let { videoUrl ->
+        val media = info(reelId) ?: return null
+        val storageId = mediaId?.takeIf { it.isNotBlank() } ?: media.resolveMediaId(fallback = reelId)
+        return media.videoVersions?.firstOrNull()?.url?.let { videoUrl ->
             val response = client.get(videoUrl)
             val contentType = response.headers["Content-Type"] ?: ""
             if (contentType.startsWith("text/html")) return@let null
@@ -135,7 +139,7 @@ class ReelService(
                     s3Client.putChannel(
                         channel = output,
                         contentLength = contentLength?.toLong() ?: 0,
-                        key = "video/${reelId}.mp4",
+                        key = reelVideoS3Key(storageId),
                         contentType = "video/mp4"
                     )
                 }

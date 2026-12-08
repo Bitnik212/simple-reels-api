@@ -9,6 +9,7 @@ import org.jetbrains.exposed.dao.IntEntityClass
 class ReelEntity(id: EntityID<Int>) : IntEntity(id){
     companion object : IntEntityClass<ReelEntity>(ReelsTable)
 
+    var mediaId by ReelsTable.media_id
     var reelId by ReelsTable.reel_id
     var videoUrl by ReelsTable.video_url
     var metaData by ReelsTable.metadata
