@@ -6,6 +6,7 @@ import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.*
 import io.sentry.Sentry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -13,7 +14,9 @@ import kotlinx.coroutines.runBlocking
 import moe.bitt.reels.api.db.entity.ReelEntity
 import moe.bitt.reels.api.repository.ReelRepository
 import moe.bitt.reels.api.resolveMediaId
+import moe.bitt.reels.api.service.ReelPostVideoResolver
 import moe.bitt.reels.api.service.ReelService
+import moe.bitt.reels.api.service.ResolvedReel
 import net.proxyline.client.ProxyLineClient
 import net.proxyline.service.ProxyLineService
 import org.koin.ktor.ext.inject
@@ -59,11 +62,37 @@ fun Application.configureRouting() {
 
     val reelRepository = ReelRepository()
 
-    data class ResolvedReel(
-        val mediaId: String,
-        val shortcode: String,
-        val videoUrl: String?,
-        val metadata: ShortcodeMedia
+    suspend fun fetchMediaInfo(reelId: String): ShortcodeMedia? = try {
+        service.info(reelId = reelId)
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        e.printStackTrace()
+        if (Sentry.isEnabled()) {
+            Sentry.captureException(e)
+        }
+        null
+    }
+
+    val postVideoResolver = ReelPostVideoResolver(
+        probeVideoUrl = service::probeVideoUrl,
+        downloadFromMedia = service::downloadFromMedia,
+        fetchInfo = ::fetchMediaInfo,
+        updateMetadata = { currentMediaId, newMediaId, shortcode, metadata ->
+            val updated = reelRepository.updateMetadata(
+                currentMediaId = currentMediaId,
+                newMediaId = newMediaId,
+                reelId = shortcode,
+                metadata = metadata
+            )
+            ResolvedReel(
+                mediaId = updated.mediaId,
+                shortcode = updated.reelId,
+                videoUrl = updated.videoUrl,
+                metadata = updated.metaData
+            )
+        },
+        setVideoUrlByMediaId = reelRepository::setVideoUrlByMediaId,
+        onWarning = { msg -> log.warn(msg) }
     )
 
     suspend fun saveReelIfNotExist(reelId: String): ResolvedReel? {
@@ -76,8 +105,8 @@ fun Application.configureRouting() {
             )
         }
 
+        val shortCodeMedia = fetchMediaInfo(reelId) ?: return null
         return try {
-            val shortCodeMedia = service.info(reelId = reelId) ?: return null
             val mediaId = shortCodeMedia.resolveMediaId(fallback = reelId)
             val storedShortcode = shortCodeMedia.shortcode.takeIf { it.isNotBlank() } ?: reelId
             reelRepository.insert(
@@ -93,6 +122,7 @@ fun Application.configureRouting() {
                 metadata = saved?.metaData ?: shortCodeMedia
             )
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             e.printStackTrace()
             if (Sentry.isEnabled()) {
                 Sentry.captureException(e)
@@ -168,12 +198,10 @@ fun Application.configureRouting() {
             val resolved = saveReelIfNotExist(reelId) ?: let {
                 return@post call.respondError("Reel not found")
             }
-            val url = resolved.videoUrl ?: service.download(
-                reelId = resolved.shortcode,
-                mediaId = resolved.mediaId
-            )?.also { url ->
-                reelRepository.setVideoUrlByMediaId(mediaId = resolved.mediaId, videoUrl = url)
-            } ?: let { return@post call.respondError("Reel not found") }
+            val url = postVideoResolver.resolveVideoUrl(
+                requestReelId = reelId,
+                resolved = resolved
+            ) ?: let { return@post call.respondError("Reel not found") }
 
             if (isRedirect) {
                 call.respondRedirect(url=url)
