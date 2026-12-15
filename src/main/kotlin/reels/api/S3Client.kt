@@ -31,7 +31,9 @@ class S3Client(
         .forcePathStyle(true) // Often needed for custom S3 providers like MinIO or DigitalOcean
         .build()
 
-    fun putFile(file: File, key: String, contentType: String) {
+    private fun objectUrl(key: String): String = "${endpointUrl.trimEnd('/')}/$bucket/$key"
+
+    fun putFile(file: File, key: String, contentType: String): String {
         val putObjectRequest = PutObjectRequest.builder()
             .bucket(bucket)
             .key(key)
@@ -39,6 +41,7 @@ class S3Client(
             .build()
 
         s3Client.putObject(putObjectRequest, RequestBody.fromFile(file))
+        return objectUrl(key)
     }
 
     fun putChannel(channel: ByteReadChannel, contentLength: Long, key: String, contentType: String): String {
@@ -50,7 +53,7 @@ class S3Client(
             .build()
 
         s3Client.putObject(putObjectRequest, RequestBody.fromInputStream(channel.toInputStream(), contentLength))
-        return "$endpointUrl/$bucket/$key"
+        return objectUrl(key)
     }
 
     override fun close() {

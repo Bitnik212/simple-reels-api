@@ -88,7 +88,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     post:
       summary: "Download Reel"
-      description: "Downloads an Instagram Reel and either redirects to the S3 URL or returns it in JSON."
+      description: "Validates any cached video URL, refreshes full metadata and re-downloads the Instagram Reel to S3 if the URL signature has expired or the cached video is unreachable, and either redirects to the S3 URL or returns it in JSON."
       parameters:
         - name: "reel_id"
           in: "path"

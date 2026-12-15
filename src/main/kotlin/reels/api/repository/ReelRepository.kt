@@ -19,9 +19,54 @@ class ReelRepository: CommonRepository<ReelEntity>(ReelEntity) {
         }
     }
 
-    suspend fun setVideoUrlByMediaId(mediaId: String, videoUrl: String) = suspendTransaction {
+    suspend fun setVideoUrlByMediaId(mediaId: String, videoUrl: String?) = suspendTransaction {
         ReelEntity.find { ReelsTable.media_id eq mediaId }.firstOrNull()?.apply {
             this.videoUrl = videoUrl
+        }
+    }
+
+    suspend fun updateMetadata(
+        currentMediaId: String,
+        newMediaId: String,
+        reelId: String,
+        metadata: ShortcodeMedia
+    ): ReelEntity = suspendTransaction {
+        val existingByNew = ReelEntity.find { ReelsTable.media_id eq newMediaId }.firstOrNull()
+        val existingByCurrent = if (currentMediaId == newMediaId) {
+            existingByNew
+        } else {
+            ReelEntity.find { ReelsTable.media_id eq currentMediaId }.firstOrNull()
+        }
+
+        when {
+            existingByNew != null -> {
+                existingByNew.reelId = reelId
+                existingByNew.metaData = metadata
+                if (existingByCurrent != null && existingByCurrent.id != existingByNew.id) {
+                    if (existingByNew.videoUrl.isNullOrBlank() && !existingByCurrent.videoUrl.isNullOrBlank()) {
+                        existingByNew.videoUrl = existingByCurrent.videoUrl
+                    }
+                    existingByCurrent.delete()
+                }
+                existingByNew
+            }
+
+            existingByCurrent != null -> {
+                existingByCurrent.mediaId = newMediaId
+                existingByCurrent.reelId = reelId
+                existingByCurrent.metaData = metadata
+                existingByCurrent
+            }
+
+            else -> {
+                ReelsTable.insertIgnore {
+                    it[ReelsTable.media_id] = newMediaId
+                    it[ReelsTable.reel_id] = reelId
+                    it[ReelsTable.metadata] = metadata
+                    it[ReelsTable.created_at] = LocalDateTime.now().toKotlinLocalDateTime()
+                }
+                ReelEntity.find { ReelsTable.media_id eq newMediaId }.first()
+            }
         }
     }
 
