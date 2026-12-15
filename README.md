@@ -11,7 +11,7 @@ A high-performance, asynchronous Ktor-based microservice for fetching Instagram 
 
 ## ✨ Features
 
-- **🚀 Ktor Powered**: Fully asynchronous Ktor 3 + Netty microservice (`moe.bitt.ApplicationKt`).
+- **🚀 Ktor Powered**: Fully asynchronous Ktor 3 + CIO microservice (`moe.bitt.ApplicationKt`).
 - **🗄️ PostgreSQL Caching & Automatic Migrations**: Caches Reel `ShortcodeMedia` metadata (`JSONB`) and uploaded S3 video URLs in PostgreSQL via Exposed ORM + HikariCP, with automatic Flyway migrations (`V1`, `V2`) on startup.
 - **🔑 Media ID Deduplication**: Uses Instagram's canonical numeric media ID (`pk`, falling back to normalized `id` / shortcode) as the unique key in PostgreSQL (`media_id`) and S3 (`video/{media_id}.mp4`), while accepting either shortcode or cached media ID in requests.
 - **📦 S3 Video Storage & Expired Signature Recovery**: Downloads Reels and uploads MP4 streams to any S3-compatible storage (with path-style addressing enabled). On `POST /reels/{reel_id}`, probes any cached `video_url` with a bounded `Range: bytes=0-1023` request and automatically performs a full metadata refresh and re-download when a CDN URL signature expires (`URL signature expired`) or the cached video is unreachable/invalid.
@@ -25,15 +25,15 @@ A high-performance, asynchronous Ktor-based microservice for fetching Instagram 
 ## 🛠️ Tech Stack
 
 - **Language / Runtime**: Kotlin 2.2 (JVM 17)
-- **Server Framework**: [Ktor](https://ktor.io/) 3.3 (Netty engine)
-- **HTTP Client**: [Ktor Client](https://ktor.io/docs/client.html) (OkHttp engine for Instagram fetching and URL probing; CIO engine in `:proxy-api`)
+- **Server Framework**: [Ktor](https://ktor.io/) 3.3 (CIO engine)
+- **HTTP Client**: [Ktor Client](https://ktor.io/docs/client.html) (OkHttp engine across the main service and `:proxy-api`)
 - **Reels Fetching**: `io.bitnik212:reels-downloader:0.1.2`
 - **DI**: [Koin](https://insert-koin.io/) (`koin-ktor`)
 - **Serialization**: [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) (JSON)
 - **Database & Migrations**: PostgreSQL, [Exposed](https://github.com/JetBrains/Exposed) ORM (DAO, JSONB, `kotlinx-datetime`), HikariCP, [Flyway](https://flywaydb.org/)
-- **Object Storage**: AWS SDK v2 for S3
+- **Object Storage**: S3-compatible object storage (lightweight OkHttp + AWS SigV4 `PutObject` client)
 - **Observability**: [Sentry](https://sentry.io/) SDK & Gradle plugin (optional), Ktor `CallId` & `CallLogging`, Logback
-- **API Documentation**: Ktor OpenAPI & Swagger UI
+- **API Documentation**: Swagger UI (`/docs`) & OpenAPI YAML (`/docs/documentation.yaml`)
 
 ---
 
@@ -181,7 +181,7 @@ Or pull the prebuilt image published by GitHub Actions on pushes to `main`:
 docker pull ghcr.io/bitnik212/simple-reels-api:main
 ```
 
-Run the container exposing port `8086` (matching `Application.kt`, which binds Netty to `8086`; note that `Dockerfile` currently declares `EXPOSE 8080/tcp` while the server listens on `8086`):
+Run the container exposing port `8086` (matching `Application.kt` and `Dockerfile`, which binds CIO to `8086`):
 
 ```bash
 docker run -p 8086:8086 --env-file .env simple-reels-api

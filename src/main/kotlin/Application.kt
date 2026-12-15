@@ -3,7 +3,7 @@ package moe.bitt
 import io.ktor.server.application.*
 import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.netty.Netty
+import io.ktor.server.cio.CIO
 import moe.bitt.plugin.configureDatabases
 import moe.bitt.plugin.flyway.configureFlyway
 import moe.bitt.plugin.sentry.configureSentry
@@ -13,7 +13,7 @@ import org.koin.logger.slf4jLogger
 
 
 fun main() {
-    embeddedServer(Netty, port = 8086, host = "0.0.0.0", module = Application::module).start(wait = true)
+    embeddedServer(CIO, port = 8086, host = "0.0.0.0", module = Application::module).start(wait = true)
 }
 
 fun Application.module() {

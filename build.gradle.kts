@@ -23,13 +23,10 @@ repositories {
 dependencies {
     implementation(project(":proxy-api"))
     implementation("io.ktor:ktor-server-default-headers")
-    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.cio)
     implementation(libs.ktor.server.core)
-    implementation(libs.ktor.server.openapi)
-    implementation(libs.ktor.server.swagger)
     implementation(libs.ktor.server.call.logging)
     implementation(libs.ktor.server.call.id)
-    implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
 
     implementation(libs.exposed.core)
@@ -41,13 +38,9 @@ dependencies {
     implementation(libs.hikaricp)
 
     implementation(libs.sentry)
-    implementation(libs.sentry.okhttp)
     configurations.configureEach {
         exclude(group = "io.sentry", module = "sentry-android-okhttp")
     }
-
-    implementation(libs.ktor.server.metrics.micrometer)
-    implementation(libs.micrometer.registry.prometheus)
 
     implementation(libs.exposed.kotlin.datetime)
 
@@ -60,12 +53,6 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.client.logging)
-
-    implementation("software.amazon.awssdk:s3:2.25.50")
-    implementation("software.amazon.awssdk:netty-nio-client:2.25.50")
-
-    // чтобы использовать SdkPublisher удобнее
-    implementation("io.projectreactor:reactor-core:3.6.3")
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test.junit)
