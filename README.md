@@ -18,7 +18,7 @@ A high-performance, asynchronous Ktor-based microservice for fetching Instagram 
 - **🔍 Single, Bulk & Search Metadata Endpoints**: Fetch single Reel metadata, fetch multiple Reels concurrently in bulk, and search cached Reels by caption text or shortcodes/media IDs.
 - **🔄 Optional Proxy Rotation**: Integrates with [ProxyLine](https://proxyline.net/) via the internal `:proxy-api` module for round-robin HTTP proxy rotation (disabled automatically if `PROXYLINE_API_KEY` is unset).
 - **🛡️ Optional Sentry Error Tracking**: Runtime exception and performance monitoring via `SENTRY_DSN` and optional build-time source context upload via `SENTRY_AUTH_TOKEN` (disabled automatically if unset).
-- **📄 OpenAPI / Swagger UI & Request Tracing**: Interactive API documentation at `/docs`, OpenAPI YAML at `/docs/documentation.yaml` (version dynamically injected from Gradle `0.1.2`), and `X-Request-Id` call correlation via Ktor `CallId` + `CallLogging`.
+- **📄 OpenAPI / Swagger UI & Request Tracing**: Interactive API documentation at `/docs`, OpenAPI YAML at `/docs/documentation.yaml` (version dynamically injected from Gradle `0.1.3`), and `X-Request-Id` call correlation via Ktor `CallId` + `CallLogging`.
 
 ---
 
