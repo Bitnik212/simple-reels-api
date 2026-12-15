@@ -38,3 +38,6 @@ out/
 docs/.swagger-codegen
 docs/.swagger-codegen-ignore
 docs/index.html
+
+.env
+RELEASE_NOTES.md
