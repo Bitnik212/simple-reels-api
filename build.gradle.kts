@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "moe.bitt.reels.api"
-version = "0.1.2"
+version = "0.1.3"
 
 application {
     mainClass = "moe.bitt.ApplicationKt"
